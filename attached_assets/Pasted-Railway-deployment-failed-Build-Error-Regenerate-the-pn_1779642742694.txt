@@ -1,0 +1,41 @@
+Railway deployment failed — Build Error
+
+Regenerate the pnpm lockfile by running `pnpm install` locally and committing the updated `pnpm-lock.yaml`. The build failed because the `overrides` configuration in `pnpm-workspace.yaml` does not match what is recorded in `pnpm-lock.yaml`, causing `pnpm install --frozen-lockfile` to abort with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`. The triggering commit only added a screenshot file, so this is a pre-existing lockfile sync issue that must be fixed in the repository.
+
+Repository: https://github.com/thapeppe/CSI-Official-Bot
+Branch: main · Commit: de7e7a6 — Add a screenshot for reference
+
+Attaches a screenshot file named "Screenshot_2026-05-24_185435_1779641686597.png" to the project's attached assets.
+
+Replit-Commit-Author: Agent
+Replit-Commit-Session-Id: e52105ce-e643-4aef-bbd8-5832c2df05a7
+Replit-Commit-Checkpoint-Type: full_checkpoint
+Replit-Commit-Event-Id: 34ba771e-1845-4f4b-8bf9-4a5affd4dacd
+Replit-Helium-Checkpoint-Created: true
+Deployment ID: 0fd66540-a8eb-4cc4-b4fb-ee939ff2d5dd
+Service ID: 4bafcb15-170f-480e-b000-0dc7503eef77
+Environment ID: 9fc86ad0-086f-4e12-b565-585a750c369c
+
+---
+
+## Problem
+The "worker" service (Nixpacks builder, repo: thapeppe/CSI-Official-Bot, branch: main) fails at the BUILD_IMAGE stage. The Nixpacks auto-detected install step runs `pnpm i --frozen-lockfile` and exits with:
+
+```
+ERR_PNPM_LOCKFILE_CONFIG_MISMATCH  Cannot proceed with the frozen installation. The current "overrides" configuration doesn't match the value found in the lockfile
+
+Update your lockfile using "pnpm install --no-frozen-lockfile"
+```
+
+The build command configured in `railway.json` (`$.build.buildCommand`) is `pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build`, so even if the Nixpacks install step were skipped, the same error would occur in the user-defined build command.
+
+## Diagnosis
+The `pnpm-workspace.yaml` file at the repo root contains an `overrides` section with 80+ entries that exclude platform-specific optional dependencies for esbuild, lightningcss, @tailwindcss/oxide, rollup, and @expo/ngrok-bin, plus a few version pins. These overrides were added or modified after the last time `pnpm-lock.yaml` was generated. The `--frozen-lockfile` flag enforces strict lockfile integrity: if the overrides recorded in the lockfile differ from those currently declared in `pnpm-workspace.yaml`, pnpm refuses to install. The triggering commit (de7e7a6) only added a PNG file and made no changes to any dependency-related files, confirming this is a pre-existing mismatch.
+
+## Fix
+1. **File to regenerate:** `pnpm-lock.yaml` (repo root)
+2. **Action:** In the project root, run `pnpm install`. This reads the current `overrides` from `pnpm-workspace.yaml` and produces an updated `pnpm-lock.yaml` that matches.
+3. **Commit:** Stage and commit the updated `pnpm-lock.yaml` to the `main` branch.
+4. **Why this fixes it:** Once the lockfile records the same overrides that `pnpm-workspace.yaml` declares, `pnpm install --frozen-lockfile` will no longer detect a mismatch and the build will proceed normally.
+
+Note: This fix requires running the pnpm CLI and cannot be implemented as a pure file edit by a code agent.

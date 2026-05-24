@@ -31,23 +31,35 @@ const commands = [
   matchEvent.data,
 ].map((cmd) => cmd.toJSON());
 
-export async function deployCommands() {
+export async function deployCommands(clientId: string) {
   const token = process.env["DISCORD_TOKEN"];
-  const clientId = process.env["DISCORD_CLIENT_ID"];
   const guildId = process.env["DISCORD_GUILD_ID"];
 
-  if (!token || !clientId || !guildId) {
-    logger.error("Variabili d'ambiente Discord mancanti (DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID)");
+  if (!token || !clientId) {
+    logger.error("Variabili d'ambiente Discord mancanti");
     return;
   }
 
   const rest = new REST().setToken(token);
 
+  // Try guild-specific registration first (instant), fall back to global (takes up to 1h)
+  if (guildId && guildId !== clientId) {
+    try {
+      logger.info({ count: commands.length }, "Registrazione slash commands (guild)...");
+      await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commands });
+      logger.info("Slash commands registrati nel server con successo!");
+      return;
+    } catch (err) {
+      logger.warn({ err }, "Registrazione guild fallita, provo con comandi globali...");
+    }
+  }
+
+  // Global registration (works without guild scope, takes up to 1 hour to propagate)
   try {
-    logger.info({ count: commands.length }, "Registrazione slash commands...");
-    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commands });
-    logger.info("Slash commands registrati con successo!");
+    logger.info({ count: commands.length }, "Registrazione slash commands (globale)...");
+    await rest.put(Routes.applicationCommands(clientId), { body: commands });
+    logger.info("Slash commands globali registrati! (attivi entro ~1 ora)");
   } catch (error) {
-    logger.error({ error }, "Errore nella registrazione dei comandi");
+    logger.error({ error }, "Errore nella registrazione dei comandi globali");
   }
 }

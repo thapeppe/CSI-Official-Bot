@@ -53,7 +53,14 @@ export async function startBot() {
     commands.set(mod.data.name, mod);
   }
 
-  client.once(readyEvent.name, (...args) => readyEvent.execute(...args as [import("discord.js").Client]));
+  client.once(readyEvent.name, async (c: import("discord.js").Client) => {
+    await readyEvent.execute(c);
+    // Deploy commands using the real application ID from the logged-in client
+    const appId = c.application?.id;
+    if (appId) {
+      await deployCommands(appId);
+    }
+  });
 
   client.on(messageCreateEvent.name, (...args) =>
     messageCreateEvent.execute(...args as [import("discord.js").Message])
@@ -66,7 +73,6 @@ export async function startBot() {
     )
   );
 
-  await deployCommands();
   await client.login(token);
 
   logger.info("CSI Bot avviato con successo");
